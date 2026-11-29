@@ -18,6 +18,9 @@ model Asset {
   name      String
   kind      String   @default("glb")
   url       String
+  data      Bytes?
+  mimeType  String?
+  size      Int?
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
@@ -36,6 +39,7 @@ model User {
   pushToken         String?  @unique
   isAdmin           Boolean  @default(false)
   isBanned          Boolean  @default(false)
+  coins             Int      @default(500)
   createdAt         DateTime @default(now())
   updatedAt         DateTime @updatedAt
 
@@ -159,16 +163,20 @@ model Notification {
 }
 
 model Item {
-  id          Int      @id @default(autoincrement())
-  name        String
-  description String?
-  imageUrl    String?
-  price       Int      @default(0)
-  category    String?
-  slot        Slot?
-  assetId     Int?
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
+  id               Int      @id @default(autoincrement())
+  name             String
+  description      String?
+  imageUrl         String?
+  price            Int      @default(0)
+  category         String?
+  slot             Slot?
+  assetId          Int?
+  unlockType       String   @default("PURCHASE")
+  requiredLanguage String?
+  transform        Json     @default("{}")
+  isActive         Boolean  @default(true)
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
 
   asset Asset?    @relation(fields: [assetId], references: [id])
   pets  PetItem[]

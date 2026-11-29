@@ -7,6 +7,17 @@ const { tierFromScore, healFromTier } = require('../lib/commitAnalysis');
 const HEX_COLOR = /^#[0-9a-fA-F]{6}$/;
 const COLOR_FIELDS = ['bodyColor', 'healthColor', 'hungerColor', 'happinessColor'];
 
+function validateColor(value, field) {
+  if (value === undefined) return undefined;
+  if (value === null) return null;
+  if (typeof value !== 'string' || !HEX_COLOR.test(value)) {
+    const error = new Error(`${field} debe ser un color hexadecimal #RRGGBB`);
+    error.status = 400;
+    throw error;
+  }
+  return value.toUpperCase();
+}
+
 async function canAccess(pet, user, { allowHidden = false } = {}) {
   if (user.isAdmin) return true;
   if (pet.project.ownerId === user.id) return true;
@@ -27,7 +38,7 @@ const getPet = async (req, res) => {
       where: { id: petId },
       include: {
         project: { select: { id: true, name: true, fullName: true, ownerId: true } },
-        items: { include: { item: true } },
+        items: { include: { item: { include: { asset: true } } } },
       },
     });
 
@@ -56,13 +67,12 @@ const updatePet = async (req, res) => {
       return res.status(404).json({ error: 'Mascota no encontrada' });
     }
 
-    const { name, health, hunger, happiness, imageUrl } = req.body;
-    const colors = Object.fromEntries(COLOR_FIELDS.map((field) => [field, req.body[field]]));
+    const { name, health, hunger, happiness, imageUrl, lifeBranch } = req.body;
 
-    for (const [field, value] of Object.entries(colors)) {
-      if (value !== undefined && value !== null && (typeof value !== 'string' || !HEX_COLOR.test(value))) {
-        return res.status(400).json({ error: `Color inválido en ${field}` });
-      }
+    const colors = {};
+    for (const field of COLOR_FIELDS) {
+      const value = validateColor(req.body[field], field);
+      if (value !== undefined) colors[field] = value;
     }
 
     const updated = await prisma.pet.update({
@@ -73,16 +83,17 @@ const updatePet = async (req, res) => {
         hunger: hunger !== undefined ? hunger : undefined,
         happiness: happiness !== undefined ? happiness : undefined,
         imageUrl: imageUrl !== undefined ? imageUrl : undefined,
-        bodyColor: colors.bodyColor,
-        healthColor: colors.healthColor,
-        hungerColor: colors.hungerColor,
-        happinessColor: colors.happinessColor,
+        lifeBranch: lifeBranch !== undefined ? lifeBranch : undefined,
+        ...colors,
       },
+      include: { items: { include: { item: { include: { asset: true } } } } },
     });
 
     res.json(withLiveStats(updated));
   } catch (err) {
-    res.status(500).json({ error: 'No se pudo actualizar la mascota', details: err.message });
+    res
+      .status(err.status || 500)
+      .json({ error: err.status ? err.message : 'No se pudo actualizar la mascota', details: err.message });
   }
 };
 

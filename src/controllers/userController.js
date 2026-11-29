@@ -22,7 +22,11 @@ const update = async (req, res) => {
     return res.status(403).json({ error: 'Solo puedes editar tu propio perfil' });
   }
 
-  const { name, email } = req.body;
+  const { name, email, coins } = req.body;
+
+  if (coins !== undefined && (!req.user.isAdmin || !Number.isFinite(Number(coins)) || Number(coins) < 0)) {
+    return res.status(403).json({ error: 'Solo un administrador puede asignar monedas válidas' });
+  }
 
   try {
     const user = await prisma.user.update({
@@ -30,6 +34,7 @@ const update = async (req, res) => {
       data: {
         name: name !== undefined ? name : undefined,
         email: email !== undefined ? email : undefined,
+        coins: coins !== undefined ? Math.floor(Number(coins)) : undefined,
       },
     });
     res.json(safeUser(user));
@@ -149,6 +154,7 @@ function safeUser(user) {
     isAdmin: user.isAdmin,
     isBanned: user.isBanned,
     hasPushToken: Boolean(user.pushToken),
+    coins: user.coins,
     createdAt: user.createdAt,
   };
 }

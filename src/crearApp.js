@@ -11,7 +11,7 @@ function createApp({ prisma, notificador }) {
   app.locals.prisma = prisma;
   app.locals.notificador = notificador;
 
-  app.use(express.json());
+  app.use(express.json({ limit: '6mb' }));
   app.use('/', require('./routes/index.routes'));
   app.use('/auth', require('./routes/auth.routes'));
   app.use('/github', require('./routes/github.routes'));
@@ -19,6 +19,7 @@ function createApp({ prisma, notificador }) {
   app.use('/pets', require('./routes/pets.routes'));
   app.use('/users', require('./routes/users.routes'));
   app.use('/items', require('./routes/items.routes'));
+  app.use('/assets', require('./routes/assets.routes'));
   app.use('/foods', require('./routes/foods.routes'));
   app.use('/notifications', require('./routes/notifications.routes'));
 

@@ -116,6 +116,7 @@ const createPet = async (req, res) => {
 
     const pet = await prisma.pet.create({
       data: { name, species, projectId, lifeBranch },
+      include: { items: { include: { item: { include: { asset: true } } } } },
     });
 
     res.status(201).json({
@@ -149,7 +150,10 @@ const getPetByProject = async (req, res) => {
       return res.status(403).json({ error: 'No tienes permiso para ver este proyecto' });
     }
 
-    const pet = await prisma.pet.findUnique({ where: { projectId } });
+    const pet = await prisma.pet.findUnique({
+      where: { projectId },
+      include: { items: { include: { item: { include: { asset: true } } } } },
+    });
 
     const hidden = pet ? await require('../lib/membership').isPetHiddenBy(pet.id, req.user.id) : false;
 

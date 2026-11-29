@@ -8,6 +8,7 @@ router.use(verifyToken);
 
 router.get('/', itemController.list);
 router.get('/:id', itemController.getById);
+router.post('/:id/unlock', itemController.unlock);
 router.post('/', requireAdmin, itemController.create);
 router.patch('/:id', requireAdmin, itemController.update);
 router.delete('/:id', requireAdmin, itemController.remove);
