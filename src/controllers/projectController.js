@@ -121,7 +121,7 @@ const createPet = async (req, res) => {
     });
 
     res.status(201).json({
-      pet,
+      pet: withLiveStats(pet),
       project: {
         id: project.id,
         name: project.name,

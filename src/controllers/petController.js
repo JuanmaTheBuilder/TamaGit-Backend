@@ -1,7 +1,7 @@
 const prisma = require('../lib/prisma');
 const { createNotification } = require('./notificationController');
 const { memberOf, isPetHiddenBy } = require('../lib/membership');
-const { withLiveStats } = require('../lib/petStats');
+const { withLiveStats, persistableStats } = require('../lib/petStats');
 const { tierFromScore, healFromTier } = require('../lib/commitAnalysis');
 
 const HEX_COLOR = /^#[0-9a-fA-F]{6}$/;
@@ -75,13 +75,16 @@ const updatePet = async (req, res) => {
       if (value !== undefined) colors[field] = value;
     }
 
+    // updatedAt is the decay base and Prisma moves it on every update: save the
+    // decayed stats so a rename or a color change doesn't refill hunger.
+    const current = persistableStats(pet);
     const updated = await prisma.pet.update({
       where: { id: petId },
       data: {
         name: name !== undefined ? name : undefined,
-        health: health !== undefined ? health : undefined,
-        hunger: hunger !== undefined ? hunger : undefined,
-        happiness: happiness !== undefined ? happiness : undefined,
+        health: health !== undefined ? health : current.health,
+        hunger: hunger !== undefined ? hunger : current.hunger,
+        happiness: happiness !== undefined ? happiness : current.happiness,
         imageUrl: imageUrl !== undefined ? imageUrl : undefined,
         lifeBranch: lifeBranch !== undefined ? lifeBranch : undefined,
         ...colors,
