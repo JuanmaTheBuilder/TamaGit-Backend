@@ -20,20 +20,29 @@ function noreplyLogin(email) {
   return match ? match[1] : null;
 }
 
-async function rewardRecipient(commit) {
-  const email =
-    commit.commit?.author?.email || commit.commit?.committer?.email || null;
-  if (!email) return { email: null, user: null };
+/**
+ * Who a commit pays its coins to: the email it was made with plus the Prisma
+ * conditions to find that User. GitHub links the commit to its account (`author`)
+ * even when that email is private on the profile, which is when User.email is null.
+ */
+function recipientQuery(commit) {
+  const email = commit.commit?.author?.email || commit.commit?.committer?.email || null;
+  const githubId = Number(commit.author?.id) || null;
+  const login = commit.author?.login || noreplyLogin(email);
+  return {
+    email,
+    or: [
+      ...(githubId ? [{ githubId }] : []),
+      ...(login ? [{ githubUsername: { equals: login, mode: 'insensitive' } }] : []),
+      ...(email ? [{ email: { equals: email, mode: 'insensitive' } }] : []),
+    ],
+  };
+}
 
-  const login = noreplyLogin(email);
-  const user = await prisma.user.findFirst({
-    where: {
-      OR: [
-        { email: { equals: email, mode: 'insensitive' } },
-        ...(login ? [{ githubUsername: { equals: login, mode: 'insensitive' } }] : []),
-      ],
-    },
-  });
+async function rewardRecipient(commit) {
+  const { email, or } = recipientQuery(commit);
+  if (!or.length) return { email: null, user: null };
+  const user = await prisma.user.findFirst({ where: { OR: or } });
   return { email, user };
 }
 
@@ -335,4 +344,4 @@ const dishes = async (req, res) => {
   }
 };
 
-module.exports = { analyze, listAnalyses, dishes, DISHES_LIMIT };
+module.exports = { analyze, listAnalyses, dishes, DISHES_LIMIT, recipientQuery };
