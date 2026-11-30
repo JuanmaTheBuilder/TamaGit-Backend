@@ -7,8 +7,6 @@ const FOOD_SELECT = {
   imageUrl: true,
   size: true,
   hungerRestore: true,
-  assetId: true,
-  asset: { select: { id: true, name: true, url: true, mimeType: true } },
   createdAt: true,
   updatedAt: true,
 };
@@ -17,11 +15,6 @@ const HUNGER_BY_SIZE = { small: 15, medium: 30, large: 45 };
 
 function normalizeSize(size, fallback = 'medium') {
   return Object.prototype.hasOwnProperty.call(HUNGER_BY_SIZE, size) ? size : fallback;
-}
-
-function validateAssetId(assetId) {
-  const value = Number(assetId);
-  return Number.isInteger(value) && value > 0 ? value : null;
 }
 
 const list = async (req, res) => {
@@ -47,17 +40,13 @@ const getById = async (req, res) => {
 };
 
 const create = async (req, res) => {
-  const { name, description, imageUrl, size, assetId } = req.body;
+  const { name, description, imageUrl, size } = req.body;
 
   if (!name || typeof name !== 'string' || !name.trim()) {
     return res.status(400).json({ error: 'Falta el nombre de la comida' });
   }
   if (typeof imageUrl !== 'string' || !imageUrl.trim()) {
     return res.status(400).json({ error: 'Falta la imagen de la comida' });
-  }
-  const parsedAssetId = validateAssetId(assetId);
-  if (!parsedAssetId) {
-    return res.status(400).json({ error: 'Falta el modelo 3D de la comida' });
   }
 
   const finalSize = normalizeSize(size);
@@ -70,7 +59,6 @@ const create = async (req, res) => {
         imageUrl: imageUrl.trim(),
         size: finalSize,
         hungerRestore: HUNGER_BY_SIZE[finalSize],
-        assetId: parsedAssetId,
       },
       select: FOOD_SELECT,
     });
@@ -82,7 +70,7 @@ const create = async (req, res) => {
 
 const update = async (req, res) => {
   const foodId = Number(req.params.id);
-  const { name, description, imageUrl, size, assetId } = req.body;
+  const { name, description, imageUrl, size } = req.body;
 
   try {
     const existing = await prisma.food.findUnique({ where: { id: foodId }, select: FOOD_SELECT });
@@ -91,10 +79,6 @@ const update = async (req, res) => {
     const nextImageUrl = imageUrl !== undefined ? imageUrl : existing.imageUrl;
     if (typeof nextImageUrl !== 'string' || !nextImageUrl.trim()) {
       return res.status(400).json({ error: 'Falta la imagen de la comida' });
-    }
-    const parsedAssetId = assetId !== undefined ? validateAssetId(assetId) : existing.assetId;
-    if (!parsedAssetId) {
-      return res.status(400).json({ error: 'Falta el modelo 3D de la comida' });
     }
     const finalSize = normalizeSize(size, existing.size);
 
@@ -106,7 +90,6 @@ const update = async (req, res) => {
         imageUrl: nextImageUrl.trim(),
         size: finalSize,
         hungerRestore: HUNGER_BY_SIZE[finalSize],
-        assetId: parsedAssetId,
       },
       select: FOOD_SELECT,
     });

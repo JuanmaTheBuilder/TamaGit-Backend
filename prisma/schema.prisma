@@ -26,7 +26,6 @@ model Asset {
 
   items Item[]
   pets  Pet[]
-  foods Food[]
 }
 
 model User {
@@ -194,9 +193,6 @@ model Food {
   imageUrl      String?
   size          String   @default("medium")
   hungerRestore Int      @default(30)
-  assetId       Int?
   createdAt     DateTime @default(now())
   updatedAt     DateTime @updatedAt
-
-  asset Asset? @relation(fields: [assetId], references: [id])
 }

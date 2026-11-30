@@ -124,7 +124,6 @@ const create = async (req, res) => {
   const {
     name,
     description,
-    imageUrl,
     price,
     category,
     slot,
@@ -137,9 +136,6 @@ const create = async (req, res) => {
 
   if (!name || typeof name !== 'string' || !name.trim()) {
     return res.status(400).json({ error: 'Falta el nombre del item' });
-  }
-  if (typeof imageUrl !== 'string' || !imageUrl.trim()) {
-    return res.status(400).json({ error: 'Falta la imagen del equipable' });
   }
   if (assetId === undefined || assetId === null) {
     return res.status(400).json({ error: 'Falta el modelo 3D del equipable' });
@@ -161,7 +157,7 @@ const create = async (req, res) => {
       data: {
         name: name.trim(),
         description: description ?? null,
-        imageUrl: imageUrl.trim(),
+        imageUrl: null,
         price: Number.isFinite(Number(price)) ? Math.max(0, Number(price)) : 0,
         category: category ?? null,
         slot: slot ?? null,
@@ -184,7 +180,6 @@ const update = async (req, res) => {
   const {
     name,
     description,
-    imageUrl,
     price,
     category,
     slot,
@@ -199,11 +194,7 @@ const update = async (req, res) => {
     const item = await prisma.item.findUnique({ where: { id: itemId } });
     if (!item) return res.status(404).json({ error: 'Item no encontrado' });
 
-    const nextImageUrl = imageUrl !== undefined ? imageUrl : item.imageUrl;
     const nextAssetId = assetId !== undefined ? assetId : item.assetId;
-    if (typeof nextImageUrl !== 'string' || !nextImageUrl.trim()) {
-      return res.status(400).json({ error: 'Falta la imagen del equipable' });
-    }
     if (nextAssetId === undefined || nextAssetId === null) {
       return res.status(400).json({ error: 'Falta el modelo 3D del equipable' });
     }
@@ -224,7 +215,7 @@ const update = async (req, res) => {
       data: {
         name: name !== undefined ? name : undefined,
         description: description !== undefined ? description : undefined,
-        imageUrl: nextImageUrl.trim(),
+        imageUrl: null,
         price: price !== undefined ? Math.max(0, Number(price)) : undefined,
         category: category !== undefined ? category : undefined,
         slot: slot !== undefined ? slot : undefined,
