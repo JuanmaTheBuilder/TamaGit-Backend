@@ -1,4 +1,5 @@
 const prisma = require('../lib/prisma');
+const { withLiveStats } = require('../lib/petStats');
 
 const list = async (req, res) => {
   const users = await prisma.user.findMany();
@@ -130,7 +131,7 @@ const listUserPets = async (req, res) => {
       .filter((p) => p.pet)
       .map((p) => ({
         pet: {
-          ...p.pet,
+          ...withLiveStats(p.pet),
           projectName: p.name,
           projectFullName: p.fullName,
           itemCount: p.pet.items.length,

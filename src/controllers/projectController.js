@@ -2,6 +2,7 @@ const prisma = require('../lib/prisma');
 const { listUserRepos, getRepoTree } = require('../lib/githubApi');
 const { detectTools, speciesFromLanguage, readPackageDeps } = require('../lib/tools');
 const { ensureMember, memberOf } = require('../lib/membership');
+const { withLiveStats } = require('../lib/petStats');
 
 const sync = async (req, res) => {
   const token = req.user.githubAccessToken;
@@ -84,7 +85,7 @@ const listProjects = async (req, res) => {
       mainLanguage: p.mainLanguage,
       tools: p.tools,
       lastSyncedAt: p.lastSyncedAt,
-      pet: p.pet && !hiddenIds.has(p.pet.id) ? p.pet : null,
+      pet: p.pet && !hiddenIds.has(p.pet.id) ? withLiveStats(p.pet) : null,
     }))
   );
 };
@@ -172,7 +173,7 @@ const getPetByProject = async (req, res) => {
     }
 
     res.json({
-      pet,
+      pet: withLiveStats(pet),
       project: {
         id: project.id,
         name: project.name,

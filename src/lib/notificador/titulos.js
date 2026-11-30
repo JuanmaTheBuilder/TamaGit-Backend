@@ -3,6 +3,7 @@ const TITULOS = {
   pet_deleted: 'Tu mascota fue eliminada',
   item_removed: 'Te quitaron un item',
   banned: 'Cuenta suspendida',
+  coins_reward: 'Ganaste monedas',
 };
 
 /**

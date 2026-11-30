@@ -26,6 +26,7 @@ model Asset {
 
   items Item[]
   pets  Pet[]
+  foods Food[]
 }
 
 model User {
@@ -82,19 +83,23 @@ model ProjectMember {
 }
 
 model CommitAnalysis {
-  id        Int       @id @default(autoincrement())
-  projectId Int
-  sha       String
-  message   String
-  author    String?
-  date      DateTime?
-  commitUrl String?
-  branch    String?
-  score     Int       @default(0)
-  findings  Json      @default("[]")
-  summary   String?
-  fedAt     DateTime?
-  createdAt DateTime  @default(now())
+  id                  Int       @id @default(autoincrement())
+  projectId           Int
+  sha                 String
+  message             String
+  author              String?
+  date                DateTime?
+  commitUrl           String?
+  branch              String?
+  score               Int       @default(0)
+  additions           Int       @default(0)
+  deletions           Int       @default(0)
+  coinsAwarded        Int       @default(0)
+  coinsRecipientEmail String?
+  findings            Json      @default("[]")
+  summary             String?
+  fedAt               DateTime?
+  createdAt           DateTime  @default(now())
 
   project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
 
@@ -189,7 +194,9 @@ model Food {
   imageUrl      String?
   size          String   @default("medium")
   hungerRestore Int      @default(30)
-  price         Int      @default(0)
+  assetId       Int?
   createdAt     DateTime @default(now())
   updatedAt     DateTime @updatedAt
+
+  asset Asset? @relation(fields: [assetId], references: [id])
 }

@@ -5,12 +5,37 @@ const {
   deltaFromScore,
   applyBranchRule,
   tierFromScore,
+  coinRewardFromAnalysis,
+  loadCommitDetail,
 } = require('../lib/commitAnalysis');
 const { commitChanges } = require('../lib/petStats');
+const { createNotification } = require('./notificationController');
 const { memberOf } = require('../lib/membership');
 const groq = require('../lib/groq');
 
 const DISHES_LIMIT = 30;
+
+function noreplyLogin(email) {
+  const match = /^(?:\d+\+)?([^@]+)@users\.noreply\.github\.com$/i.exec(email || '');
+  return match ? match[1] : null;
+}
+
+async function rewardRecipient(commit) {
+  const email =
+    commit.commit?.author?.email || commit.commit?.committer?.email || null;
+  if (!email) return { email: null, user: null };
+
+  const login = noreplyLogin(email);
+  const user = await prisma.user.findFirst({
+    where: {
+      OR: [
+        { email: { equals: email, mode: 'insensitive' } },
+        ...(login ? [{ githubUsername: { equals: login, mode: 'insensitive' } }] : []),
+      ],
+    },
+  });
+  return { email, user };
+}
 
 async function projectAccess(projectId, user) {
   const project = await prisma.project.findUnique({ where: { id: projectId } });
@@ -73,6 +98,8 @@ const analyze = async (req, res) => {
     const result = [];
     let petAfter = pet;
     let applied = 0;
+    let coinsAwardedTotal = 0;
+    let coinsAwardedToMe = 0;
 
     for (const { commit, branch } of unique) {
       const existing = await prisma.commitAnalysis.findUnique({
@@ -83,30 +110,82 @@ const analyze = async (req, res) => {
         continue;
       }
 
-      const analysis = scoreCommit(commit);
-      const date = commit.commit?.author?.date ? new Date(commit.commit.author.date) : null;
+      let enriched = commit;
+      try {
+        const detail = await loadCommitDetail(
+          req.user.githubAccessToken,
+          project.fullName,
+          commit.sha
+        );
+        if (detail) {
+          enriched = {
+            ...commit,
+            commit: detail.commit || commit.commit,
+            files: detail.files || [],
+            stats: detail.stats || { additions: 0, deletions: 0 },
+          };
+        }
+      } catch {
+        enriched = commit;
+      }
 
-      await prisma.commitAnalysis.create({
-        data: {
-          projectId: project.id,
-          sha: commit.sha,
-          message: commit.commit?.message?.split('\n')[0] || '(sin mensaje)',
-          author: commit.commit?.author?.name || commit.commit?.committer?.name || null,
-          date,
-          commitUrl: commit.html_url || null,
-          branch,
-          score: analysis.score,
-          findings: analysis.findings,
-          summary: null,
-        },
+      const analysis = scoreCommit(enriched);
+      const date = enriched.commit?.author?.date ? new Date(enriched.commit.author.date) : null;
+      const reward = coinRewardFromAnalysis(analysis);
+      const recipient = reward > 0 ? await rewardRecipient(enriched) : { email: null, user: null };
+      const coinsAwarded = reward > 0 && recipient.user ? reward : 0;
+
+      await prisma.$transaction(async (tx) => {
+        await tx.commitAnalysis.create({
+          data: {
+            projectId: project.id,
+            sha: commit.sha,
+            message: enriched.commit?.message?.split('\n')[0] || '(sin mensaje)',
+            author: enriched.commit?.author?.name || enriched.commit?.committer?.name || null,
+            date,
+            commitUrl: commit.html_url || null,
+            branch,
+            score: analysis.score,
+            additions: analysis.additions,
+            deletions: analysis.deletions,
+            coinsAwarded,
+            coinsRecipientEmail: coinsAwarded > 0 ? recipient.email : null,
+            findings: analysis.findings,
+            summary: null,
+          },
+        });
+        if (coinsAwarded > 0) {
+          await tx.user.update({
+            where: { id: recipient.user.id },
+            data: { coins: { increment: coinsAwarded } },
+          });
+        }
       });
+
+      if (coinsAwarded > 0) {
+        const commitMessage =
+          enriched.commit?.message?.split('\n')[0] || commit.sha.slice(0, 7);
+        await createNotification(req.app.locals, {
+          userId: recipient.user.id,
+          type: 'coins_reward',
+          message: `+${coinsAwarded} monedas por "${commitMessage}"`,
+          projectId: project.id,
+        });
+      }
 
       const isLifeBranch = branch === pet.lifeBranch;
       const delta = applyBranchRule(deltaFromScore(analysis), isLifeBranch);
       petAfter = { ...petAfter, ...commitChanges(petAfter, delta) };
       applied += 1;
+      coinsAwardedTotal += coinsAwarded;
+      if (recipient.user?.id === req.user.id) coinsAwardedToMe += coinsAwarded;
 
-      result.push({ sha: commit.sha, status: 'nuevo' });
+      result.push({
+        sha: commit.sha,
+        status: 'nuevo',
+        coinsAwarded,
+        recipientEmail: coinsAwarded > 0 ? recipient.email : null,
+      });
     }
 
     if (applied > 0) {
@@ -158,10 +237,18 @@ const analyze = async (req, res) => {
       // sin análisis aún
     }
 
+    const me = await prisma.user.findUnique({
+      where: { id: req.user.id },
+      select: { coins: true },
+    });
+
     res.json({
       analyzed: unique.length,
       newCommits: result.filter((r) => r.status === 'nuevo').length,
       applied,
+      coinsAwarded: coinsAwardedTotal,
+      coinsAwardedToMe,
+      coins: me?.coins ?? null,
       latest,
     });
   } catch (err) {
@@ -191,6 +278,10 @@ const listAnalyses = async (req, res) => {
         commitUrl: a.commitUrl,
         branch: a.branch,
         score: a.score,
+        additions: a.additions,
+        deletions: a.deletions,
+        coinsAwarded: a.coinsAwarded,
+        coinsRecipientEmail: a.coinsRecipientEmail,
         findings: a.findings,
         summary: a.summary,
         fedAt: a.fedAt,
@@ -231,6 +322,8 @@ const dishes = async (req, res) => {
           date: a.date,
           branch: a.branch,
           score: a.score,
+          additions: a.additions,
+          coinsAwarded: a.coinsAwarded,
           tier,
           fed: Boolean(a.fedAt),
           food: foodByTier[tier],

@@ -15,12 +15,17 @@ function loadCommitDetails(token, fullName, branch) {
   return githubFetch(`/repos/${fullName}/commits?sha=${branch}&per_page=50`, token);
 }
 
+function loadCommitDetail(token, fullName, sha) {
+  return githubFetch(`/repos/${fullName}/commits/${sha}`, token);
+}
+
 function scoreCommit(commit) {
   const files = commit.files || [];
   const stats = commit.stats || { additions: 0, deletions: 0 };
   const totalLines = (stats.additions || 0) + (stats.deletions || 0);
   const isMerge = (commit.parents || []).length > 1;
   const message = (commit.commit?.message || '').split('\n')[0] || '';
+  const isWip = WIP_RE.test(message) && !CONVENTIONAL_RE.test(message);
   const findings = [];
 
   let score = 50;
@@ -73,7 +78,17 @@ function scoreCommit(commit) {
       ? `${files.length} archivos, +${stats.additions || 0}/-${stats.deletions || 0} líneas. Tests: ${testFiles.length > 0 ? 'incluye' : 'sin tests'}.`
       : 'Sin detalles de archivos para este commit.';
 
-  return { score, findings, summary, files: files.length, additions: stats.additions || 0, deletions: stats.deletions || 0, isMerge };
+  return { score, findings, summary, files: files.length, additions: stats.additions || 0, deletions: stats.deletions || 0, isMerge, isWip };
+}
+
+const COIN_RATE = 0.1;
+const MAX_COINS_PER_COMMIT = 50;
+
+function coinRewardFromAnalysis(analysis) {
+  if (analysis.isMerge || analysis.isWip) return 0;
+  const additions = Math.max(0, Number(analysis.additions) || 0);
+  const score = Math.max(0, Math.min(100, Number(analysis.score) || 0));
+  return Math.min(MAX_COINS_PER_COMMIT, Math.floor(additions * (score / 100) * COIN_RATE));
 }
 
 function deltaFromScore(analysis) {
@@ -112,4 +127,13 @@ function applyBranchRule(delta, isLifeBranch) {
   return dmg;
 }
 
-module.exports = { scoreCommit, deltaFromScore, tierFromScore, healFromTier, applyBranchRule, loadCommitDetails };
+module.exports = {
+  scoreCommit,
+  coinRewardFromAnalysis,
+  deltaFromScore,
+  tierFromScore,
+  healFromTier,
+  applyBranchRule,
+  loadCommitDetails,
+  loadCommitDetail,
+};

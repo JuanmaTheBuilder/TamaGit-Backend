@@ -42,7 +42,6 @@ async function seedFoodsIfEmpty() {
             imageUrl: it.imageUrl,
             size: tier,
             hungerRestore: TIERS[tier].hungerRestore,
-            price: TIERS[tier].hungerRestore * 2,
           },
         })
       );
